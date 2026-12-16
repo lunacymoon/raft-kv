@@ -13,8 +13,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests
-      - run: ruff format --check src tests
+      - run: ruff check .
+      - run: ruff format --check .
       - run: mypy
 
   test:

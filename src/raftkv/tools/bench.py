@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import multiprocessing
 import random
 import time
 
@@ -43,9 +44,15 @@ async def _find_leader(cluster: dict[int, str]) -> int:
     raise RuntimeError("no leader")
 
 
-async def bench(
-    cluster: dict[int, str], clients: int, duration: float, mix: str, value_size: int, keys: int
-) -> dict[str, object]:
+async def _bench_lat(
+    cluster: dict[int, str],
+    clients: int,
+    duration: float,
+    mix: str,
+    value_size: int,
+    keys: int,
+    seed: int,
+) -> tuple[list[float], int]:
     leader = await _find_leader(cluster)
     lat: list[float] = []
     errors = 0
@@ -57,7 +64,7 @@ async def bench(
 
     async def worker(i: int) -> None:
         nonlocal errors
-        rng = random.Random(i)
+        rng = random.Random(seed * 1000 + i)
         c = Client(cluster, op_timeout=5.0)  # fresh random session id per run
         c.leader = leader
         try:
@@ -82,6 +89,34 @@ async def bench(
             c.close()
 
     await asyncio.gather(*[worker(i) for i in range(clients)])
+    return lat, errors
+
+
+def _proc(args: tuple[dict[int, str], int, float, str, int, int, int]) -> tuple[list[float], int]:
+    return asyncio.run(_bench_lat(*args))
+
+
+def bench(
+    cluster: dict[int, str],
+    clients: int,
+    duration: float,
+    mix: str,
+    value_size: int,
+    keys: int,
+    procs: int = 1,
+) -> dict[str, object]:
+    """Closed loop: ``clients`` concurrent sessions spread over ``procs``
+    load-generator processes (so the client is not the bottleneck)."""
+    procs = max(1, min(procs, clients))
+    shares = [clients // procs + (1 if i < clients % procs else 0) for i in range(procs)]
+    work = [(cluster, n, duration, mix, value_size, keys, i) for i, n in enumerate(shares)]
+    if procs == 1:
+        results = [_proc(work[0])]
+    else:
+        with multiprocessing.Pool(procs) as pool:
+            results = pool.map(_proc, work)
+    lat = [x for r in results for x in r[0]]
+    errors = sum(r[1] for r in results)
     return {
         "mix": mix,
         "clients": clients,
@@ -123,13 +158,17 @@ def main() -> None:
     ap.add_argument("--mix", choices=["put", "get", "mixed"], default="put")
     ap.add_argument("--value-size", type=int, default=100)
     ap.add_argument("--keys", type=int, default=1000)
+    ap.add_argument("--procs", type=int, default=1, help="load-generator processes")
+    ap.add_argument("--label", default="", help="free-form tag copied into the output")
     ap.add_argument("--probe", type=float, help="failover probe for N seconds")
     a = ap.parse_args()
     cluster = parse_cluster(a.cluster)
     if a.probe:
         out = asyncio.run(probe(cluster, a.probe))
     else:
-        out = asyncio.run(bench(cluster, a.clients, a.duration, a.mix, a.value_size, a.keys))
+        out = bench(cluster, a.clients, a.duration, a.mix, a.value_size, a.keys, a.procs)
+    if a.label:
+        out = {"label": a.label, **out}
     print(json.dumps(out))
 
 

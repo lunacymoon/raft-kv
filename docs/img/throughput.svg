@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">
+<rect width="640" height="340" fill="#ffffff"/>
+<text x="64" y="22" font-size="14" font-weight="600" fill="#191919">Write throughput vs. concurrent clients (fsync on, group commit)</text>
+<line x1="64" x2="520" y1="292.0" y2="292.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="56" y="296.0" text-anchor="end" fill="#666666">0</text>
+<line x1="64" x2="520" y1="231.0" y2="231.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="56" y="235.0" text-anchor="end" fill="#666666">3,000</text>
+<line x1="64" x2="520" y1="170.0" y2="170.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="56" y="174.0" text-anchor="end" fill="#666666">6,000</text>
+<line x1="64" x2="520" y1="109.0" y2="109.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="56" y="113.0" text-anchor="end" fill="#666666">9,000</text>
+<line x1="64" x2="520" y1="48.0" y2="48.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="56" y="52.0" text-anchor="end" fill="#666666">12,000</text>
+<text x="64.0" y="310" text-anchor="middle" fill="#666666">1</text>
+<text x="178.0" y="310" text-anchor="middle" fill="#666666">4</text>
+<text x="292.0" y="310" text-anchor="middle" fill="#666666">16</text>
+<text x="406.0" y="310" text-anchor="middle" fill="#666666">64</text>
+<text x="520.0" y="310" text-anchor="middle" fill="#666666">128</text>
+<text x="292.0" y="330" text-anchor="middle" fill="#666666">concurrent clients (closed loop)</text>
+<text x="14" y="170.0" fill="#666666" transform="rotate(-90 14 170.0)" text-anchor="middle">writes / s</text>
+<path d="M64.0,276.2 L178.0,270.5 L292.0,241.0 L406.0,132.3 L520.0,77.0" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="64.0" cy="276.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>3 nodes, 1 clients: 776 writes/s</title></circle>
+<circle cx="178.0" cy="270.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>3 nodes, 4 clients: 1,056 writes/s</title></circle>
+<circle cx="292.0" cy="241.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>3 nodes, 16 clients: 2,508 writes/s</title></circle>
+<circle cx="406.0" cy="132.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>3 nodes, 64 clients: 7,854 writes/s</title></circle>
+<circle cx="520.0" cy="77.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>3 nodes, 128 clients: 10,574 writes/s</title></circle>
+<path d="M64.0,280.6 L178.0,277.4 L292.0,245.0 L406.0,141.8 L520.0,67.5" fill="none" stroke="#f47230" stroke-width="2"/>
+<circle cx="64.0" cy="280.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>5 nodes, 1 clients: 562 writes/s</title></circle>
+<circle cx="178.0" cy="277.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>5 nodes, 4 clients: 718 writes/s</title></circle>
+<circle cx="292.0" cy="245.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>5 nodes, 16 clients: 2,310 writes/s</title></circle>
+<circle cx="406.0" cy="141.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>5 nodes, 64 clients: 7,385 writes/s</title></circle>
+<circle cx="520.0" cy="67.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>5 nodes, 128 clients: 11,042 writes/s</title></circle>
+<circle cx="534" cy="59.2" r="4" fill="#f47230"/>
+<text x="542" y="63.2" fill="#191919">5 nodes: 11,042</text>
+<circle cx="534" cy="77.2" r="4" fill="#257de0"/>
+<text x="542" y="81.2" fill="#191919">3 nodes: 10,574</text>
+</svg>

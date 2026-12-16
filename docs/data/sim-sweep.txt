@@ -1,0 +1,17 @@
+# Final simulator sweep, 2026-12-16 (each profile: seeds 10000:11500, then 20000:20500 with --set max_append=1 --set snapshot_every=7)
+1500 seeds [default] in 97.3s: 0 failed; ops_ok=1854651, crashes=24933, partitions=21267, leader_changes=22058, snap_installs=27420, config_changes=0
+500 seeds [default] in 30.9s: 0 failed; ops_ok=578830, crashes=8421, partitions=6878, leader_changes=7300, snap_installs=37797, config_changes=0
+1500 seeds [calm] in 236.4s: 0 failed; ops_ok=4698685, crashes=572, partitions=0, leader_changes=1500, snap_installs=29993, config_changes=0
+500 seeds [calm] in 72.8s: 0 failed; ops_ok=1484639, crashes=168, partitions=0, leader_changes=500, snap_installs=84347, config_changes=0
+1500 seeds [lossy] in 37.9s: 0 failed; ops_ok=812820, crashes=25876, partitions=20155, leader_changes=18205, snap_installs=15371, config_changes=0
+500 seeds [lossy] in 11.7s: 0 failed; ops_ok=235862, crashes=8610, partitions=6689, leader_changes=5947, snap_installs=23946, config_changes=0
+1500 seeds [crashy] in 48.3s: 0 failed; ops_ok=1136268, crashes=45220, partitions=40229, leader_changes=30133, snap_installs=20458, config_changes=0
+500 seeds [crashy] in 15.2s: 0 failed; ops_ok=339659, crashes=15173, partitions=13187, leader_changes=9990, snap_installs=27648, config_changes=0
+1500 seeds [three] in 24.9s: 0 failed; ops_ok=1053928, crashes=20675, partitions=20037, leader_changes=21099, snap_installs=9892, config_changes=0
+500 seeds [three] in 8.0s: 0 failed; ops_ok=332701, crashes=6793, partitions=6843, leader_changes=6947, snap_installs=11477, config_changes=0
+1500 seeds [membership] in 51.7s: 0 failed; ops_ok=1531196, crashes=23214, partitions=19923, leader_changes=20978, snap_installs=19911, config_changes=10548
+500 seeds [membership] in 16.9s: 0 failed; ops_ok=471797, crashes=7659, partitions=6716, leader_changes=6919, snap_installs=22281, config_changes=3319
+1500 seeds [no-prevote] in 70.8s: 0 failed; ops_ok=1680183, crashes=28916, partitions=21036, leader_changes=24844, snap_installs=24886, config_changes=0
+500 seeds [no-prevote] in 25.6s: 0 failed; ops_ok=498662, crashes=9662, partitions=6959, leader_changes=8319, snap_installs=33235, config_changes=0
+1500 seeds [split-votes] in 66.1s: 0 failed; ops_ok=1416726, crashes=72480, partitions=32863, leader_changes=29413, snap_installs=24429, config_changes=0
+500 seeds [split-votes] in 18.9s: 0 failed; ops_ok=435064, crashes=23767, partitions=10992, leader_changes=9560, snap_installs=32656, config_changes=0

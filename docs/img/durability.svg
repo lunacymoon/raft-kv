@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 198" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">
+<rect width="640" height="198" fill="#ffffff"/>
+<text x="16" y="22" font-size="14" font-weight="600" fill="#191919">What durability and group commit cost: 3 nodes, 128 writers</text>
+<text x="210" y="66.0" text-anchor="end" fill="#191919">no fsync (unsafe)</text>
+<path d="M220,48 h266.0 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-266.0 z" fill="#257de0"><title>no fsync (unsafe): 18,352 writes/s, p99 12.78 ms</title></path>
+<text x="498.0" y="66.0" fill="#191919">18,352/s · p99 12.78 ms</text>
+<text x="210" y="108.0" text-anchor="end" fill="#191919">fsync + group commit (default)</text>
+<path d="M220,90 h151.6 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-151.6 z" fill="#257de0"><title>fsync + group commit (default): 10,574 writes/s, p99 29.73 ms</title></path>
+<text x="383.6" y="108.0" fill="#191919">10,574/s · p99 29.73 ms</text>
+<text x="210" y="150.0" text-anchor="end" fill="#191919">fsync per event, no batching</text>
+<path d="M220,132 h17.3 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-17.3 z" fill="#257de0"><title>fsync per event, no batching: 1,450 writes/s, p99 157.99 ms</title></path>
+<text x="249.3" y="150.0" fill="#191919">1,450/s · p99 157.99 ms</text>
+</svg>

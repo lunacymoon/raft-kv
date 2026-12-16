@@ -334,6 +334,11 @@ In short:
 | 7 | harness self-test | `forget-vote` and `skip-log-check` undetected in 1,200 seeds; pre-vote masked one, the other needed a targeted fault |
 
 No safety bug in the Raft core itself was found by the simulator after the
-first version, across about 60,000 seeds (≈ 25 days of virtual cluster
-time). I take that as evidence about the harness's reach, not as proof of
+first version. The final sweep, with the fault mix described above, ran
+16,000 seeds (8 profiles × 2,000, a quarter of them with one-entry appends
+and a snapshot every 7 entries): 0 failures, 18.6 million client operations
+checked, 322,000 crashes, 224,000 leader changes
+([raw output](data/sim-sweep.txt)). Before that, 30,000 seeds with an
+earlier, gentler fault mix (no bounce restarts or vote-time crashes) were
+also clean. I take that as evidence about the harness's reach, not as proof of
 correctness, which is why every detection rate above is published.

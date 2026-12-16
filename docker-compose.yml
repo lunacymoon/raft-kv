@@ -3,6 +3,8 @@
 # Peers talk over the 'raft' network, clients over the 'client' network.
 # One-shot tools run on the cluster network:
 #   docker compose run --rm tools python -m raftkv.tools.bench --cluster "$RAFTKV_CLUSTER"
+name: raftkv
+
 x-node: &node
   build: .
   image: raftkv:local

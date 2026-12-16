@@ -26,17 +26,19 @@ async def _client(
     rng: random.Random,
     t0: float,
     out: list[lin.Op],
+    read_only: bool = False,
+    prefix: str = "",
 ) -> None:
     c = Client(
-        cluster, client_id=f"w{i}-{uuid.uuid4().hex[:8]}", op_timeout=5.0, attempt_timeout=0.5
+        cluster, client_id=f"w{i}-{uuid.uuid4().hex[:8]}", op_timeout=5.0, attempt_timeout=1.5
     )
     c.leader = rng.choice(sorted(cluster))
     seen: dict[str, str | None] = {}
     n = 0
     try:
         while time.monotonic() < until:
-            key = f"k{rng.randrange(keys)}"
-            r = rng.random()
+            key = f"{prefix}k{rng.randrange(keys)}"
+            r = 0.0 if read_only else rng.random()
             n += 1
             val = f"{c.cid}.{n}"
             if r < 0.4:
@@ -72,14 +74,31 @@ async def _client(
 
 
 async def run(
-    cluster: dict[int, str], clients: int, keys: int, duration: float, seed: int
+    cluster: dict[int, str],
+    clients: int,
+    keys: int,
+    duration: float,
+    seed: int,
+    readers: int = 0,
 ) -> list[lin.Op]:
     t0 = time.monotonic()
     rng = random.Random(seed)
+    # fresh keys per run: the checker assumes every key starts absent
+    prefix = f"r{uuid.uuid4().hex[:6]}-"
     history: list[lin.Op] = []
     await asyncio.gather(
         *[
-            _client(i, cluster, keys, t0 + duration, random.Random(rng.random()), t0, history)
+            _client(
+                i,
+                cluster,
+                keys,
+                t0 + duration,
+                random.Random(rng.random()),
+                t0,
+                history,
+                read_only=i < readers,
+                prefix=prefix,
+            )
             for i in range(clients)
         ]
     )
@@ -91,11 +110,19 @@ def main() -> None:
     ap.add_argument("--cluster", required=True)
     ap.add_argument("--clients", type=int, default=8)
     ap.add_argument("--keys", type=int, default=5)
+    ap.add_argument(
+        "--readers",
+        type=int,
+        default=3,
+        help="how many of the clients only read (they stick to one node)",
+    )
     ap.add_argument("--duration", type=float, default=30)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="history.jsonl")
     a = ap.parse_args()
-    hist = asyncio.run(run(parse_cluster(a.cluster), a.clients, a.keys, a.duration, a.seed))
+    hist = asyncio.run(
+        run(parse_cluster(a.cluster), a.clients, a.keys, a.duration, a.seed, a.readers)
+    )
     lin.dump(hist, a.out)
     ok = sum(1 for o in hist if o.output != lin.UNKNOWN)
     print(f"workload: {len(hist)} ops ({ok} completed, {len(hist) - ok} unknown) -> {a.out}")

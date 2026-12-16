@@ -47,6 +47,12 @@ def main() -> None:
         default=_env_flag("RAFTKV_UNSAFE_LEADER_LOCAL_READS"),
         help="BROKEN on purpose: serve reads without ReadIndex",
     )
+    ap.add_argument(
+        "--no-check-quorum",
+        action="store_true",
+        default=_env_flag("RAFTKV_NO_CHECK_QUORUM"),
+        help="leaders do not step down when they lose contact with a majority",
+    )
     ap.add_argument("--log-level", default="INFO")
     a = ap.parse_args()
     logging.basicConfig(level=a.log_level, format="%(asctime)s %(name)s %(message)s")
@@ -63,7 +69,7 @@ def main() -> None:
         tick_ms=a.tick_ms,
         fsync=not a.no_fsync,
         batch=not a.no_batch,
-        raft=RaftConfig(),
+        raft=RaftConfig(check_quorum=not a.no_check_quorum),
         core=CoreOptions(
             snapshot_every=a.snapshot_every, unsafe_leader_local_reads=a.unsafe_leader_local_reads
         ),

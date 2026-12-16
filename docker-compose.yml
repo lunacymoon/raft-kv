@@ -1,0 +1,83 @@
+# 5-node raft-kv cluster:   docker compose up -d --build
+# Client API on localhost:9101..9105 (node n<i> -> port 910<i>).
+# Peers talk over the 'raft' network, clients over the 'client' network.
+# One-shot tools run on the cluster network:
+#   docker compose run --rm tools python -m raftkv.tools.bench --cluster "$RAFTKV_CLUSTER"
+x-node: &node
+  build: .
+  image: raftkv:local
+  restart: "no"
+  stop_grace_period: 1s
+  environment:
+    RAFTKV_NO_FSYNC: ${RAFTKV_NO_FSYNC:-0}
+    RAFTKV_NO_BATCH: ${RAFTKV_NO_BATCH:-0}
+    RAFTKV_UNSAFE_LEADER_LOCAL_READS: ${RAFTKV_UNSAFE_LEADER_LOCAL_READS:-0}
+    RAFTKV_NO_CHECK_QUORUM: ${RAFTKV_NO_CHECK_QUORUM:-0}
+
+services:
+  n1:
+    <<: *node
+    hostname: n1
+    networks:
+      raft: {aliases: [r1]}     # peer-to-peer traffic only
+      client: {aliases: [n1]}   # client traffic only
+    command: ["--id", "1", "--peers", "${RAFTKV_PEERS:-1=r1:7000,2=r2:7000,3=r3:7000,4=r4:7000,5=r5:7000}", "--data-dir", "/data"]
+    ports: ["9101:9000"]
+    volumes: ["n1-data:/data"]
+  n2:
+    <<: *node
+    hostname: n2
+    networks:
+      raft: {aliases: [r2]}     # peer-to-peer traffic only
+      client: {aliases: [n2]}   # client traffic only
+    command: ["--id", "2", "--peers", "${RAFTKV_PEERS:-1=r1:7000,2=r2:7000,3=r3:7000,4=r4:7000,5=r5:7000}", "--data-dir", "/data"]
+    ports: ["9102:9000"]
+    volumes: ["n2-data:/data"]
+  n3:
+    <<: *node
+    hostname: n3
+    networks:
+      raft: {aliases: [r3]}     # peer-to-peer traffic only
+      client: {aliases: [n3]}   # client traffic only
+    command: ["--id", "3", "--peers", "${RAFTKV_PEERS:-1=r1:7000,2=r2:7000,3=r3:7000,4=r4:7000,5=r5:7000}", "--data-dir", "/data"]
+    ports: ["9103:9000"]
+    volumes: ["n3-data:/data"]
+  n4:
+    <<: *node
+    hostname: n4
+    networks:
+      raft: {aliases: [r4]}     # peer-to-peer traffic only
+      client: {aliases: [n4]}   # client traffic only
+    command: ["--id", "4", "--peers", "${RAFTKV_PEERS:-1=r1:7000,2=r2:7000,3=r3:7000,4=r4:7000,5=r5:7000}", "--data-dir", "/data"]
+    ports: ["9104:9000"]
+    volumes: ["n4-data:/data"]
+  n5:
+    <<: *node
+    hostname: n5
+    networks:
+      raft: {aliases: [r5]}     # peer-to-peer traffic only
+      client: {aliases: [n5]}   # client traffic only
+    command: ["--id", "5", "--peers", "${RAFTKV_PEERS:-1=r1:7000,2=r2:7000,3=r3:7000,4=r4:7000,5=r5:7000}", "--data-dir", "/data"]
+    ports: ["9105:9000"]
+    volumes: ["n5-data:/data"]
+  tools:
+    image: raftkv:local
+    profiles: ["tools"]
+    entrypoint: []
+    volumes: ["./results:/results"]
+    environment:
+      RAFTKV_CLUSTER: ${RAFTKV_CLUSTER:-1=n1:9000,2=n2:9000,3=n3:9000,4=n4:9000,5=n5:9000}
+    networks: [client]
+
+# Two networks so the chaos script can partition nodes from each other while
+# clients can still reach both sides (the case where stale reads happen).
+networks:
+  raft: {}
+  client: {}
+
+volumes:
+  n1-data: {}
+  n2-data: {}
+  n3-data: {}
+  n4-data: {}
+  n5-data: {}

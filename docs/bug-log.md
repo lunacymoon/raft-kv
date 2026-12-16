@@ -77,3 +77,53 @@ Docker cluster would not have shown this; a graceful shutdown would.)
 
 Fix: transport and HTTP server track accepted connections and close them on
 stop.
+
+### 6. The Docker chaos test could not see stale reads (harness gap, real cluster)
+
+Found by: running `scripts/chaos.sh` with the deliberately broken
+leader-local reads. Four runs in a row (28k-180k operations each) came back
+"linearizable". Three separate problems, fixed one at a time:
+
+1. Peers and clients shared one Docker network, so isolating a node cut off
+   its clients too: a deposed leader never received a read to answer
+   wrongly. Fix: two networks (`raft` for peers, `client` for clients); the
+   chaos script partitions only `raft`.
+2. With check-quorum on, an isolated leader steps down within 150-300 ms,
+   before the majority can elect a successor, so the window for a stale
+   read is essentially empty except after a process pause. Pauses longer
+   than the client's attempt timeout produced no observable reads either,
+   and reads queued *during* a pause were invoked before the new leader's
+   writes, so returning the old value is legal. The unsafe chaos mode now
+   also disables check-quorum (documented in the script and design doc),
+   and isolation lasts 2-6 s.
+3. My manual reproduction "caught" a violation that was not one: the cluster
+   still held keys from the previous run, and the checker (correctly)
+   rejected reads of values it never saw written. Fix: every workload run
+   uses a fresh random key prefix.
+
+After the fixes the unsafe run fails (`get(k2) => 'w9-...3721'` after a
+newer write completed) and the correct build passes.
+
+### 7. Two classic Raft bugs were invisible to the simulator (harness gap)
+
+Added two more broken variants to measure the harness: `skip-log-check`
+(grant votes without the "candidate's log is at least as up-to-date" rule)
+and `forget-vote` (`votedFor` not persisted). Both survived 1,200 seeds.
+
+* `skip-log-check`: pre-vote performs the same up-to-date check, so a stale
+  candidate never got to the real vote: pre-vote masked the bug. When the
+  bug is placed in the shared check (as it would be in real code) it is
+  caught in 39 of 50 seeds by the Leader Completeness check.
+* `forget-vote`: a double vote needs a crash *after* granting a vote and a
+  second candidate asking *in the same term*: a window of a few
+  milliseconds. Random crashes (restarted after 50-2000 ms) essentially never
+  hit it. Added (a) "bounce" restarts within 1-30 ms, (b) a targeted fault
+  that crashes a node right after it sends a vote (FoundationDB calls this
+  "buggify"), and (c) a `split-votes` profile with nearly identical election
+  timeouts. Now caught in 13 of 300 seeds: `Election Safety: n1 and n5 both
+  leader in term 1`.
+
+Also found while doing this: an assertion inside a node (a broken leader
+computing `prev_term` for an index it does not have) crashed the whole
+multi-process sweep instead of being reported as a failing seed. Any
+exception inside the simulation is now a reported failure with its seed.

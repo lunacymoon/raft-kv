@@ -59,6 +59,10 @@ class RaftConfig:
     # Commit entries from previous terms by counting replicas (Raft paper
     # Figure 8). Never enable outside tests.
     unsafe_commit_previous_term: bool = False
+    # Grant votes without the "candidate's log is at least as up-to-date" check.
+    unsafe_skip_log_check: bool = False
+    # Do not persist votedFor (a restarted node may vote twice in one term).
+    unsafe_forget_vote: bool = False
 
 
 @dataclass(frozen=True)
@@ -255,7 +259,8 @@ class RaftNode:
     def _set_hard_state(self, term: int, voted_for: NodeId | None) -> None:
         self.term = term
         self.voted_for = voted_for
-        self._ready.storage_ops.append(SetHardState(term, voted_for))
+        persisted_vote = None if self.cfg.unsafe_forget_vote else voted_for
+        self._ready.storage_ops.append(SetHardState(term, persisted_vote))
 
     def _become_follower(self, term: int, leader: NodeId | None) -> None:
         was_leader = self.role is Role.LEADER
@@ -520,12 +525,14 @@ class RaftNode:
 
     def _handle_request_vote(self, m: RequestVote) -> None:
         up_to_date = (m.last_log_term, m.last_log_index) >= (self.last_term, self.last_index)
+        up_to_date = up_to_date or self.cfg.unsafe_skip_log_check
         if m.pre_vote:
             grant = up_to_date and m.term > self.term
             self._send(RequestVoteResp(self.id, m.src, m.term if grant else self.term, grant, True))
             return
         can_vote = self.voted_for == m.src or (self.voted_for is None and self.leader_id is None)
-        grant = can_vote and up_to_date  # [INV-ELECTION-RESTRICTION]
+        # [INV-ELECTION-RESTRICTION]
+        grant = can_vote and up_to_date
         if grant:
             self._set_hard_state(self.term, m.src)
             self._reset_election_timer()

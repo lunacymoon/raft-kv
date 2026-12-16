@@ -91,10 +91,12 @@ class CheckResult:
             prefix = set(f.longest_prefix)
             for i in f.longest_prefix[-10:]:
                 lines.append(f"   ok   {f.ops[i].describe()}")
+            # The search got stuck at the earliest-returning op it could not
+            # place; show those (with their overlapping neighbours).
             pending = [i for i in range(len(f.ops)) if i not in prefix]
-            pending.sort(key=lambda i: f.ops[i].call)
-            lines.append("  could not linearize any of the next ops:")
-            for i in pending[: max_ops // 4]:
+            pending.sort(key=lambda i: (f.ops[i].ret, f.ops[i].call))
+            lines.append("  ...then none of these could be linearized (earliest return first):")
+            for i in pending[: max_ops // 6]:
                 lines.append(f"   ??   {f.ops[i].describe()}")
         return "\n".join(lines)
 

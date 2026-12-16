@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: mypy
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  simulation:
+    # Hundreds of seeded runs per fault profile. A failure prints the exact
+    # command that reproduces it, e.g.
+    #   python -m raftkv.sim --seed 1234 --profile lossy
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [default, lossy, crashy, three, membership, no-prevote, split-votes]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: 300 seeds
+        run: python -m raftkv.sim --profile ${{ matrix.profile }} --seeds 0:300 --jobs 4
+      - name: 100 seeds, tiny batches + aggressive compaction
+        run: >
+          python -m raftkv.sim --profile ${{ matrix.profile }} --seeds 300:400 --jobs 4
+          --set max_append=1 --set snapshot_every=7
+
+  harness-sanity:
+    # The harness must catch each deliberately broken variant; if one of
+    # these sweeps passes, the tests above prove nothing. (The Figure 8 bug,
+    # commit-previous-term, is covered by the scripted tests/test_figure8.py:
+    # random search reaches it too rarely to gate CI on.)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {broken: local-reads, profile: default, seeds: "0:20"}
+          - {broken: no-dedup, profile: default, seeds: "0:20"}
+          - {broken: leader-local-reads, profile: default, seeds: "0:300"}
+          - {broken: no-fsync, profile: crashy, seeds: "0:300"}
+          - {broken: skip-log-check, profile: default, seeds: "0:50"}
+          - {broken: forget-vote, profile: split-votes, seeds: "0:300"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: >
+          python -m raftkv.sim --broken ${{ matrix.broken }} --profile ${{ matrix.profile }}
+          --seeds ${{ matrix.seeds }} --jobs 4 --expect-failure

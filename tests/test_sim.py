@@ -27,7 +27,7 @@ def test_profiles_pass(profile: str) -> None:
     for seed in range(5):
         res = run_seed(seed, config_for(profile, duration_ms=8000))
         assert res.ok, f"seed {seed}: {res.error}"
-        assert res.stats["ops_ok"] > 100
+        assert res.stats["ops_ok"] > 20  # progress, even under 20% loss
 
 
 def _first_failure(profile: str, broken: str, seeds: range, **over: object) -> int | None:

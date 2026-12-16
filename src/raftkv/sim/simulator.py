@@ -30,13 +30,14 @@ import heapq
 import itertools
 import json
 import random
+import traceback
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..check import linearizability as lin
 from ..kv.core import CoreOptions, ServerCore
 from ..raft import codec
-from ..raft.messages import Entry, Message, Ready
+from ..raft.messages import Entry, Message, Ready, RequestVoteResp
 from ..raft.node import RaftConfig, RaftNode, Role
 from ..raft.storage import MemoryStorage
 
@@ -59,6 +60,8 @@ class SimConfig:
     # faults: mean ms between fault events (0 = none)
     fault_every: int = 400
     lose_unsynced: float = 0.5  # fraction of crashes that are power losses
+    crash_after_vote: float = 0.1  # targeted fault, see SimNode._release
+    election_spread: int = 15  # ticks of randomization; small -> split votes
     # disks
     disk_min: int = 1
     disk_max: int = 4
@@ -75,6 +78,8 @@ class SimConfig:
     unsafe_no_dedup: bool = False
     unsafe_no_fsync: bool = False
     unsafe_commit_previous_term: bool = False
+    unsafe_skip_log_check: bool = False
+    unsafe_forget_vote: bool = False
     # client behaviour
     client_timeout_ms: int = 300
     give_up_ms: int = 3_000
@@ -97,6 +102,8 @@ PROFILES: dict[str, SimConfig] = {
     "three": SimConfig(nodes=3, clients=4),
     "membership": SimConfig(membership=True, nodes=5),
     "no-prevote": SimConfig(pre_vote=False, check_quorum=False),
+    # near-identical election timeouts: constant split votes and term churn
+    "split-votes": SimConfig(election_spread=2, fault_every=250, crash_after_vote=0.5),
 }
 
 BROKEN: dict[str, dict[str, Any]] = {
@@ -105,6 +112,8 @@ BROKEN: dict[str, dict[str, Any]] = {
     "no-dedup": {"unsafe_no_dedup": True},
     "no-fsync": {"unsafe_no_fsync": True},
     "commit-previous-term": {"unsafe_commit_previous_term": True},
+    "skip-log-check": {"unsafe_skip_log_check": True},
+    "forget-vote": {"unsafe_forget_vote": True},
 }
 
 
@@ -137,7 +146,10 @@ class SimNode:
             pre_vote=cfg.pre_vote,
             check_quorum=cfg.check_quorum,
             unsafe_commit_previous_term=cfg.unsafe_commit_previous_term,
+            unsafe_skip_log_check=cfg.unsafe_skip_log_check,
+            unsafe_forget_vote=cfg.unsafe_forget_vote,
             max_entries_per_append=cfg.max_append,
+            election_timeout_max=15 + max(1, cfg.election_spread),
         )
         self.epoch += 1
         rng = random.Random(sim.seed * 7919 + self.id * 104729 + self.epoch)
@@ -202,8 +214,16 @@ class SimNode:
         self.pump()
 
     def _release(self, ready: Ready) -> None:
+        voted = False
         for m in ready.messages:
             self.sim.net_send(m)
+            if isinstance(m, RequestVoteResp) and m.granted and not m.pre_vote:
+                voted = True
+        if voted and not self.sim.healing and self.sim.rng.random() < self.sim.cfg.crash_after_vote:
+            # "buggify": crash right after a vote went out, restart at once.
+            # Real crashes can land anywhere; this one lands where a forgotten
+            # vote would let a node vote twice in the same term.
+            self.sim.schedule(0, ("bounce", self.id))
         for tok, resp in self.core.release(ready):
             self.sim.reply(self.id, tok, resp)
         if self.core.applied_entries:
@@ -423,7 +443,11 @@ class Simulator:
                 lose = self.rng.random() < self.cfg.lose_unsynced
                 self.nodes[victim].crash(lose)
                 self.stats["crashes"] += 1
-                self.schedule(self.rng.randint(50, 2000), ("restart", victim))
+                # 40%: a supervisor restarts the process almost immediately
+                # ("bounce"): exercises crashes in the middle of an election.
+                bounce = self.rng.random() < 0.4
+                delay = self.rng.randint(1, 30) if bounce else self.rng.randint(50, 2000)
+                self.schedule(delay, ("restart", victim))
         elif choice < 0.45:
             self._partition_random(ids)
         elif choice < 0.55 and leader is not None:
@@ -597,6 +621,8 @@ class Simulator:
                 error = res.report()
         except InvariantViolation as e:
             error = str(e)
+        except Exception as e:  # an assertion inside a node is a finding too
+            error = f"node crashed: {type(e).__name__}: {e}\n{traceback.format_exc()}"
         stats = dict(self.stats)
         stats["ops_total"] = len(self.history)
         stats["ops_unknown"] = sum(1 for o in self.history if o.output == lin.UNKNOWN)
@@ -668,6 +694,12 @@ class Simulator:
             self._fault()
             if not self.healing:
                 self.schedule(self.rng.randint(1, self.cfg.fault_every * 2), ("fault",))
+        elif kind == "bounce":
+            n = self.nodes[ev[1]]
+            if n.alive:
+                n.crash(self.rng.random() < self.cfg.lose_unsynced)
+                self.stats["crashes"] += 1
+                self.schedule(self.rng.randint(1, 10), ("restart", ev[1]))
         elif kind == "restart":
             n = self.nodes[ev[1]]
             if not n.alive:
